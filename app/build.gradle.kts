@@ -57,6 +57,7 @@ dependencies {
     // Jetpack Glance for 4 selectable Android Home-Screen Widgets
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // Lightweight local JSON persistence
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

@@ -1,13 +1,17 @@
 package com.larp.tablet.data
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.updateAppWidgetState
 import com.larp.tablet.widgets.LarpAssignmentsWidget
 import com.larp.tablet.widgets.LarpConsistencyWidget
 import com.larp.tablet.widgets.LarpHabitWidget
 import com.larp.tablet.widgets.LarpMentalWidget
+import com.larp.tablet.widgets.WidgetSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +26,8 @@ import java.util.UUID
 object LarpRepository {
     private const val PREFS_NAME = "larp_tablet_prefs"
     private const val KEY_STATE = "larp_state_v1"
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -65,21 +71,24 @@ object LarpRepository {
 
     private fun saveInternal(context: Context, state: LarpState) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_STATE, json.encodeToString(state)).apply()
+        // commit() guarantees disk persistence immediately before widget updates read it
+        prefs.edit().putString(KEY_STATE, json.encodeToString(state)).commit()
         _state.value = state
     }
 
-    fun update(context: Context, transform: (LarpState) -> LarpState): LarpState {
+    fun update(context: Context, triggerWidgetRefresh: Boolean = true, transform: (LarpState) -> LarpState): LarpState {
         val current = _state.value ?: load(context)
         val updated = transform(current)
         saveInternal(context, updated)
-        refreshAllWidgets(context.applicationContext)
+        if (triggerWidgetRefresh) {
+            refreshAllWidgets(context.applicationContext)
+        }
         return updated
     }
 
-    fun toggleTodayHabit(context: Context, habitId: String): LarpState {
+    fun toggleTodayHabit(context: Context, habitId: String, triggerWidgetRefresh: Boolean = true): LarpState {
         val todayIso = LocalDate.now().toString()
-        return update(context) { s ->
+        return update(context, triggerWidgetRefresh) { s ->
             val currentSet = s.completions[todayIso].orEmpty()
             val nextSet = if (habitId in currentSet) currentSet - habitId else currentSet + habitId
             s.copy(completions = s.completions + (todayIso to nextSet))
@@ -130,21 +139,15 @@ object LarpRepository {
         }
     }
 
-    fun setAssignmentDone(context: Context, id: String, done: Boolean): LarpState {
-        return update(context) { s ->
+    fun setAssignmentDone(context: Context, id: String, done: Boolean, triggerWidgetRefresh: Boolean = true): LarpState {
+        return update(context, triggerWidgetRefresh) { s ->
             s.copy(assignments = s.assignments.map { if (it.id == id) it.copy(done = done) else it })
         }
     }
 
-    fun deleteAssignmentPermanently(context: Context, id: String): LarpState {
-        return update(context) { s ->
-            s.copy(assignments = s.assignments.filterNot { it.id == id })
-        }
-    }
-
-    fun setTodayMental(context: Context, mood: Int? = null, drive: Int? = null): LarpState {
+    fun setTodayMental(context: Context, mood: Int? = null, drive: Int? = null, triggerWidgetRefresh: Boolean = true): LarpState {
         val todayIso = LocalDate.now().toString()
-        return update(context) { s ->
+        return update(context, triggerWidgetRefresh) { s ->
             val prev = s.mentalLog[todayIso] ?: MentalEntry(todayIso, 8, 8)
             val next = prev.copy(
                 mood = (mood ?: prev.mood).coerceIn(1, 10),
@@ -159,15 +162,40 @@ object LarpRepository {
     }
 
     fun refreshAllWidgets(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
-            runCatching { LarpHabitWidget().updateAll(context) }
-            runCatching { LarpAssignmentsWidget().updateAll(context) }
-            runCatching { LarpConsistencyWidget().updateAll(context) }
-            runCatching { LarpMentalWidget().updateAll(context) }
+        val appCtx = context.applicationContext
+        ioScope.launch {
+            refreshAllWidgetsSuspend(appCtx)
         }
     }
 
-    // Helpers for week & month calculations
+    suspend fun refreshAllWidgetsSuspend(context: Context) {
+        val appCtx = context.applicationContext
+        val manager = GlanceAppWidgetManager(appCtx)
+        updateWidgetClass(appCtx, manager, LarpHabitWidget::class.java) { LarpHabitWidget() }
+        updateWidgetClass(appCtx, manager, LarpAssignmentsWidget::class.java) { LarpAssignmentsWidget() }
+        updateWidgetClass(appCtx, manager, LarpConsistencyWidget::class.java) { LarpConsistencyWidget() }
+        updateWidgetClass(appCtx, manager, LarpMentalWidget::class.java) { LarpMentalWidget() }
+    }
+
+    private suspend fun <T : GlanceAppWidget> updateWidgetClass(
+        context: Context,
+        manager: GlanceAppWidgetManager,
+        clazz: Class<T>,
+        factory: () -> T
+    ) {
+        runCatching {
+            val ids = manager.getGlanceIds(clazz)
+            if (ids.isEmpty()) return
+            val widget = factory()
+            ids.forEach { glanceId ->
+                updateAppWidgetState(context, glanceId) { prefs ->
+                    prefs[WidgetSync.REV_KEY] = (prefs[WidgetSync.REV_KEY] ?: 0) + 1
+                }
+                widget.update(context, glanceId)
+            }
+        }
+    }
+
     fun weekDatesForMonth(year: Int, month: Int, weekIndex: Int): List<LocalDate> {
         val firstOfMonth = LocalDate.of(year, month, 1)
         val firstMonday = firstOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
