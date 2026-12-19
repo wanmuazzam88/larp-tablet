@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Larp</string>
+    <string name="widget_larp_label">Larp — Habit Grid</string>
+    <string name="widget_assignments_label">Larp — Assignments</string>
+    <string name="widget_consistency_label">Larp — Consistency</string>
+    <string name="widget_mental_label">Larp — Mental State</string>
+</resources>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LarpTablet">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Widget 1: Larp Habit Grid -->
+        <receiver
+            android:name=".widgets.LarpHabitWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_larp_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_larp" />
+        </receiver>
+
+        <!-- Widget 2: Assignments -->
+        <receiver
+            android:name=".widgets.LarpAssignmentsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_assignments_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_assignments" />
+        </receiver>
+
+        <!-- Widget 3: Consistency -->
+        <receiver
+            android:name=".widgets.LarpConsistencyWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_consistency_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_consistency" />
+        </receiver>
+
+        <!-- Widget 4: Mental State -->
+        <receiver
+            android:name=".widgets.LarpMentalWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_mental_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_mental" />
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,222 @@
+package com.larp.tablet.data
+
+import android.content.Context
+import androidx.glance.appwidget.updateAll
+import com.larp.tablet.widgets.LarpAssignmentsWidget
+import com.larp.tablet.widgets.LarpConsistencyWidget
+import com.larp.tablet.widgets.LarpHabitWidget
+import com.larp.tablet.widgets.LarpMentalWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+import java.util.UUID
+
+object LarpRepository {
+    private const val PREFS_NAME = "larp_tablet_prefs"
+    private const val KEY_STATE = "larp_state_v1"
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private val _state = MutableStateFlow<LarpState?>(null)
+    val stateFlow: StateFlow<LarpState?> = _state.asStateFlow()
+
+    fun load(context: Context): LarpState {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_STATE, null)
+        val loaded = if (raw != null) {
+            runCatching { json.decodeFromString<LarpState>(raw) }.getOrElse { LarpState() }
+        } else {
+            val initial = seedInitialState()
+            saveInternal(context, initial)
+            initial
+        }
+        _state.value = loaded
+        return loaded
+    }
+
+    private fun seedInitialState(): LarpState {
+        val today = LocalDate.now()
+        val mental = mutableMapOf<String, MentalEntry>()
+        val sampleMoods = listOf(6, 7, 7, 8, 6, 8, 8)
+        val sampleDrives = listOf(5, 7, 8, 7, 7, 9, 8)
+        for (i in 0..6) {
+            val d = today.minusDays((6 - i).toLong()).toString()
+            mental[d] = MentalEntry(d, sampleMoods[i], sampleDrives[i])
+        }
+        return LarpState(
+            habits = LarpState.defaultHabits(),
+            completions = emptyMap(),
+            assignments = LarpState.defaultAssignments(today),
+            courses = LarpState.defaultCourses(),
+            mentalLog = mental
+        )
+    }
+
+    private fun saveInternal(context: Context, state: LarpState) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_STATE, json.encodeToString(state)).apply()
+        _state.value = state
+    }
+
+    fun update(context: Context, transform: (LarpState) -> LarpState): LarpState {
+        val current = _state.value ?: load(context)
+        val updated = transform(current)
+        saveInternal(context, updated)
+        refreshAllWidgets(context.applicationContext)
+        return updated
+    }
+
+    fun toggleTodayHabit(context: Context, habitId: String): LarpState {
+        val todayIso = LocalDate.now().toString()
+        return update(context) { s ->
+            val currentSet = s.completions[todayIso].orEmpty()
+            val nextSet = if (habitId in currentSet) currentSet - habitId else currentSet + habitId
+            s.copy(completions = s.completions + (todayIso to nextSet))
+        }
+    }
+
+    fun addHabit(context: Context, name: String, icon: HabitIcon): LarpState {
+        val clean = name.trim()
+        if (clean.isEmpty()) return load(context)
+        return update(context) { s ->
+            s.copy(habits = s.habits + Habit("h_${UUID.randomUUID().toString().take(8)}", clean, icon))
+        }
+    }
+
+    fun updateHabit(context: Context, habitId: String, name: String, icon: HabitIcon): LarpState {
+        val clean = name.trim()
+        if (clean.isEmpty()) return load(context)
+        return update(context) { s ->
+            s.copy(habits = s.habits.map { if (it.id == habitId) it.copy(name = clean, icon = icon) else it })
+        }
+    }
+
+    fun deleteHabit(context: Context, habitId: String): LarpState {
+        return update(context) { s ->
+            s.copy(habits = s.habits.filterNot { it.id == habitId })
+        }
+    }
+
+    fun addAssignment(
+        context: Context,
+        title: String,
+        course: String,
+        priority: Int,
+        dueDate: LocalDate
+    ): LarpState {
+        val clean = title.trim()
+        if (clean.isEmpty()) return load(context)
+        return update(context) { s ->
+            val newItem = Assignment(
+                id = "a_${UUID.randomUUID().toString().take(8)}",
+                title = clean,
+                course = course,
+                priority = priority.coerceIn(1, 3),
+                dueDateIso = dueDate.toString(),
+                done = false
+            )
+            s.copy(assignments = s.assignments + newItem)
+        }
+    }
+
+    fun setAssignmentDone(context: Context, id: String, done: Boolean): LarpState {
+        return update(context) { s ->
+            s.copy(assignments = s.assignments.map { if (it.id == id) it.copy(done = done) else it })
+        }
+    }
+
+    fun deleteAssignmentPermanently(context: Context, id: String): LarpState {
+        return update(context) { s ->
+            s.copy(assignments = s.assignments.filterNot { it.id == id })
+        }
+    }
+
+    fun setTodayMental(context: Context, mood: Int? = null, drive: Int? = null): LarpState {
+        val todayIso = LocalDate.now().toString()
+        return update(context) { s ->
+            val prev = s.mentalLog[todayIso] ?: MentalEntry(todayIso, 8, 8)
+            val next = prev.copy(
+                mood = (mood ?: prev.mood).coerceIn(1, 10),
+                drive = (drive ?: prev.drive).coerceIn(1, 10)
+            )
+            s.copy(mentalLog = s.mentalLog + (todayIso to next))
+        }
+    }
+
+    fun setSurfaceSmoked(context: Context, smoked: Boolean): LarpState {
+        return update(context) { it.copy(useSmokedGlass = smoked) }
+    }
+
+    fun refreshAllWidgets(context: Context) {
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { LarpHabitWidget().updateAll(context) }
+            runCatching { LarpAssignmentsWidget().updateAll(context) }
+            runCatching { LarpConsistencyWidget().updateAll(context) }
+            runCatching { LarpMentalWidget().updateAll(context) }
+        }
+    }
+
+    // Helpers for week & month calculations
+    fun weekDatesForMonth(year: Int, month: Int, weekIndex: Int): List<LocalDate> {
+        val firstOfMonth = LocalDate.of(year, month, 1)
+        val firstMonday = firstOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val start = firstMonday.plusWeeks(weekIndex.toLong())
+        return (0..6).map { start.plusDays(it.toLong()) }
+    }
+
+    fun currentWeekIndexInMonth(today: LocalDate = LocalDate.now()): Int {
+        val firstOfMonth = today.withDayOfMonth(1)
+        val firstMonday = firstOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val days = java.time.temporal.ChronoUnit.DAYS.between(firstMonday, today).toInt()
+        return (days / 7).coerceIn(0, 3)
+    }
+
+    fun sortedActiveAssignments(state: LarpState, today: LocalDate = LocalDate.now()): List<Assignment> {
+        return state.assignments
+            .filter { !it.done }
+            .sortedWith(compareByDescending<Assignment> { it.priority }.thenBy { it.daysLeft(today) })
+    }
+
+    fun dailyCompletionPcts(state: LarpState, dates: List<LocalDate>): List<Int> {
+        val total = state.habits.size.coerceAtLeast(1)
+        return dates.map { d ->
+            val done = state.completions[d.toString()].orEmpty().count { id -> state.habits.any { it.id == id } }
+            ((done * 100f) / total).toInt()
+        }
+    }
+
+    fun weekCompletionPct(state: LarpState, dates: List<LocalDate>): Int {
+        val total = (state.habits.size * dates.size).coerceAtLeast(1)
+        val done = dates.sumOf { d ->
+            state.completions[d.toString()].orEmpty().count { id -> state.habits.any { it.id == id } }
+        }
+        return ((done * 100f) / total).toInt()
+    }
+
+    fun topHabitsForMonth(state: LarpState, today: LocalDate = LocalDate.now()): List<Pair<Habit, Int>> {
+        val elapsed = today.dayOfMonth.coerceAtLeast(1)
+        val dates = (1..elapsed).map { today.withDayOfMonth(it) }
+        return state.habits.map { habit ->
+            val done = dates.count { d -> habit.id in state.completions[d.toString()].orEmpty() }
+            habit to ((done * 100f) / elapsed).toInt()
+        }.sortedByDescending { it.second }.take(3)
+    }
+
+    fun last7Mental(state: LarpState, today: LocalDate = LocalDate.now()): List<MentalEntry> {
+        return (6 downTo 0).map { offset ->
+            val iso = today.minusDays(offset.toLong()).toString()
+            state.mentalLog[iso] ?: MentalEntry(iso, 7, 7)
+        }
+    }
+}
