@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,8 +28,19 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: larp-tablet-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish Direct Download Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk larp-tablet.apk
+          if gh release view v1.0 >/dev/null 2>&1; then
+            gh release upload v1.0 larp-tablet.apk --clobber
+          else
+            gh release create v1.0 larp-tablet.apk --title "Larp Tablet v1.0" --notes "Direct one-click APK download for Android tablet."
+          fi
