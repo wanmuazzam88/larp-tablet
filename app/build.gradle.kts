@@ -19,7 +19,8 @@ android {
 
     signingConfigs {
         getByName("debug") {
-            storeFile = file("larp-signing.p12")
+            val ready = file("larp-ready.p12")
+            storeFile = if (ready.exists()) ready else file("larp-signing.p12")
             storePassword = "larptablet"
             keyAlias = "larp"
             keyPassword = "larptablet"
