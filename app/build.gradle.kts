@@ -13,11 +13,23 @@ android {
         applicationId = "com.larp.tablet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("larp-signing.p12")
+            storePassword = "larptablet"
+            keyAlias = "larp"
+            keyPassword = "larptablet"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
