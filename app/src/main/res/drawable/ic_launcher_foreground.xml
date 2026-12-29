@@ -4,12 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#D6B981"
-        android:strokeWidth="2.5"
-        android:pathData="M24,24 L84,24 L84,84 L24,84 Z" />
+    <!-- Elegant high-contrast italic serif 'L' monogram in brushed champagne gold -->
     <path
         android:fillColor="#D6B981"
-        android:pathData="M41,36 L47,36 L47,67 L67,67 L67,72 L41,72 Z" />
+        android:pathData="M45.5,35.5 L61.5,35.5 L61.0,37.3 C57.2,37.6 55.8,38.4 55.0,41.6 L48.2,69.6 L58.0,69.6 C63.2,69.6 66.2,67.6 69.2,62.0 L71.0,62.4 L67.6,72.5 L37.0,72.5 L37.5,70.7 C41.2,70.4 42.5,69.5 43.3,66.4 L49.8,40.4 C50.5,38.1 49.4,37.5 45.1,37.3 Z" />
 </vector>
