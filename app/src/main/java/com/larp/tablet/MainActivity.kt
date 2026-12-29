@@ -46,8 +46,12 @@ import com.larp.tablet.ui.components.LarpHabitCard
 import com.larp.tablet.ui.components.MentalStateCard
 import com.larp.tablet.ui.theme.LarpColors
 import com.larp.tablet.ui.theme.LarpTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
+    private val currentDateFlow = MutableStateFlow(LocalDate.now())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -55,8 +59,18 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LarpTheme {
-                LarpTabletScreen()
+                val today by currentDateFlow.collectAsState()
+                LarpTabletScreen(today = today)
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val now = LocalDate.now()
+        if (currentDateFlow.value != now) {
+            currentDateFlow.value = now
+            LarpRepository.refreshAllWidgets(applicationContext)
         }
     }
 
@@ -67,13 +81,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LarpTabletScreen() {
+private fun LarpTabletScreen(today: LocalDate) {
     val context = LocalContext.current
     val stateOrNull by LarpRepository.stateFlow.collectAsState()
     val state = stateOrNull ?: remember { LarpRepository.load(context) }
 
     var showMonthly by remember { mutableStateOf(false) }
-    var selectedWeek by remember { mutableIntStateOf(LarpRepository.currentWeekIndexInMonth()) }
+    var selectedWeek by remember(today) { mutableIntStateOf(LarpRepository.currentWeekIndexInMonth(today)) }
 
     val backdrop = Brush.linearGradient(
         colors = listOf(LarpColors.Background, LarpColors.BackgroundMid, Color(0xFF08080A))
@@ -135,6 +149,7 @@ private fun LarpTabletScreen() {
                             ) {
                                 LarpHabitCard(
                                     state = state,
+                                    today = today,
                                     selectedWeek = selectedWeek,
                                     onSelectWeek = { selectedWeek = it },
                                     onToggleToday = { LarpRepository.toggleTodayHabit(context, it) },
@@ -174,6 +189,7 @@ private fun LarpTabletScreen() {
                         ) {
                             LarpHabitCard(
                                 state = state,
+                                today = today,
                                 selectedWeek = selectedWeek,
                                 onSelectWeek = { selectedWeek = it },
                                 onToggleToday = { LarpRepository.toggleTodayHabit(context, it) },

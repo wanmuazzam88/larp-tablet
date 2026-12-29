@@ -110,7 +110,7 @@ private fun LarpHabitWidgetContent(state: LarpState) {
                     )
                 )
                 Text(
-                    text = monthName,
+                    text = "$monthName · W${weekIdx + 1}",
                     style = TextStyle(
                         color = ColorProvider(Color(0xFFF5F1EA)),
                         fontSize = 18.sp,
@@ -141,15 +141,23 @@ private fun LarpHabitWidgetContent(state: LarpState) {
             )
             weekDates.forEachIndexed { idx, d ->
                 val isToday = d == today
-                Box(
+                Column(
                     modifier = GlanceModifier.width(34.dp),
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = dayLetters[idx],
                         style = TextStyle(
                             color = ColorProvider(if (isToday) Color(0xFFD6B981) else Color(0xFF6F6A62)),
                             fontSize = 11.sp,
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                        )
+                    )
+                    Text(
+                        text = d.dayOfMonth.toString(),
+                        style = TextStyle(
+                            color = ColorProvider(if (isToday) Color(0xFFF5F1EA) else Color(0xFF5C5852)),
+                            fontSize = 10.sp,
                             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
                         )
                     )

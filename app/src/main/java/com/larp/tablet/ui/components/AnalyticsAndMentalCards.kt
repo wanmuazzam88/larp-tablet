@@ -441,11 +441,12 @@ fun FullMonthView(
         }
 
         // Weekly summary strip
+        val weekCount = LarpRepository.weeksCountInMonth(today.year, today.monthValue)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            for (w in 0..3) {
+            for (w in 0 until weekCount) {
                 val dates = LarpRepository.weekDatesForMonth(today.year, today.monthValue, w)
                 val pct = LarpRepository.weekCompletionPct(state, dates)
                 Column(

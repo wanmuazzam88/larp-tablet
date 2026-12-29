@@ -203,11 +203,20 @@ object LarpRepository {
         return (0..6).map { start.plusDays(it.toLong()) }
     }
 
+    fun weeksCountInMonth(year: Int, month: Int): Int {
+        val firstOfMonth = LocalDate.of(year, month, 1)
+        val lastOfMonth = firstOfMonth.withDayOfMonth(firstOfMonth.lengthOfMonth())
+        val firstMonday = firstOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val days = java.time.temporal.ChronoUnit.DAYS.between(firstMonday, lastOfMonth).toInt()
+        return (days / 7) + 1
+    }
+
     fun currentWeekIndexInMonth(today: LocalDate = LocalDate.now()): Int {
         val firstOfMonth = today.withDayOfMonth(1)
         val firstMonday = firstOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val days = java.time.temporal.ChronoUnit.DAYS.between(firstMonday, today).toInt()
-        return (days / 7).coerceIn(0, 3)
+        val maxIdx = (weeksCountInMonth(today.year, today.monthValue) - 1).coerceAtLeast(0)
+        return (days / 7).coerceIn(0, maxIdx)
     }
 
     fun sortedActiveAssignments(state: LarpState, today: LocalDate = LocalDate.now()): List<Assignment> {

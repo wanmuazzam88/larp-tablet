@@ -62,6 +62,7 @@ private val DayHeaders = listOf("M", "T", "W", "T", "F", "S", "S")
 @Composable
 fun LarpHabitCard(
     state: LarpState,
+    today: LocalDate,
     selectedWeek: Int,
     onSelectWeek: (Int) -> Unit,
     onToggleToday: (String) -> Unit,
@@ -71,9 +72,12 @@ fun LarpHabitCard(
     onDeleteHabit: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val today = remember { LocalDate.now() }
-    val weekDates = remember(today.year, today.monthValue, selectedWeek) {
-        LarpRepository.weekDatesForMonth(today.year, today.monthValue, selectedWeek)
+    val weekCount = remember(today.year, today.monthValue) {
+        LarpRepository.weeksCountInMonth(today.year, today.monthValue)
+    }
+    val safeWeek = selectedWeek.coerceIn(0, (weekCount - 1).coerceAtLeast(0))
+    val weekDates = remember(today.year, today.monthValue, safeWeek) {
+        LarpRepository.weekDatesForMonth(today.year, today.monthValue, safeWeek)
     }
     val weekPct = LarpRepository.weekCompletionPct(state, weekDates)
     val animatedBar by animateFloatAsState(
@@ -124,7 +128,11 @@ fun LarpHabitCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                SlidingWeekControl(selectedWeek = selectedWeek, onSelectWeek = onSelectWeek)
+                SlidingWeekControl(
+                    weekCount = weekCount,
+                    selectedWeek = safeWeek,
+                    onSelectWeek = onSelectWeek
+                )
                 Box(
                     modifier = Modifier.width(64.dp),
                     contentAlignment = Alignment.CenterEnd
@@ -294,20 +302,23 @@ fun LarpHabitCard(
 
 @Composable
 private fun SlidingWeekControl(
+    weekCount: Int,
     selectedWeek: Int,
     onSelectWeek: (Int) -> Unit
 ) {
     val shape = RoundedCornerShape(9.dp)
+    val count = weekCount.coerceAtLeast(4)
+    val totalWidth = (count * 36).dp
     BoxWithConstraints(
         modifier = Modifier
-            .width(152.dp)
+            .width(totalWidth)
             .height(32.dp)
             .clip(shape)
             .background(Color(0x66000000))
             .border(1.dp, Color(0x14FFFFFF), shape)
             .padding(2.dp)
     ) {
-        val segmentW = maxWidth / 4
+        val segmentW = maxWidth / count
         val offsetX by animateDpAsState(
             targetValue = segmentW * selectedWeek,
             animationSpec = tween(340, easing = SlideEase),
@@ -326,7 +337,7 @@ private fun SlidingWeekControl(
         )
 
         Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
-            listOf("W1", "W2", "W3", "W4").forEachIndexed { idx, label ->
+            for (idx in 0 until count) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -335,7 +346,7 @@ private fun SlidingWeekControl(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = label,
+                        text = "W${idx + 1}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = if (idx == selectedWeek) LarpColors.GoldPale else LarpColors.AshDim
