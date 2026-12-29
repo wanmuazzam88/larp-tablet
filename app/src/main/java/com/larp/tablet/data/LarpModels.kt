@@ -48,6 +48,20 @@ data class MentalEntry(
 )
 
 @Serializable
+data class JournalTask(
+    val id: String,
+    val text: String,
+    val done: Boolean = false
+)
+
+@Serializable
+data class JournalDay(
+    val dateIso: String,
+    val tasks: List<JournalTask> = emptyList(),
+    val note: String = ""
+)
+
+@Serializable
 data class LarpState(
     val habits: List<Habit> = defaultHabits(),
     // Map of "YYYY-MM-DD" -> set of completed habit IDs
@@ -56,6 +70,8 @@ data class LarpState(
     val courses: List<String> = defaultCourses(),
     // Map of "YYYY-MM-DD" -> MentalEntry
     val mentalLog: Map<String, MentalEntry> = emptyMap(),
+    // Map of "YYYY-MM-DD" -> JournalDay (in-app only)
+    val journal: Map<String, JournalDay> = emptyMap(),
     val useSmokedGlass: Boolean = false
 ) {
     companion object {

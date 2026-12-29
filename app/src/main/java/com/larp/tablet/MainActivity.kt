@@ -42,6 +42,7 @@ import com.larp.tablet.data.LarpRepository
 import com.larp.tablet.ui.components.AssignmentsCard
 import com.larp.tablet.ui.components.ConsistencyCard
 import com.larp.tablet.ui.components.FullMonthView
+import com.larp.tablet.ui.components.JournalView
 import com.larp.tablet.ui.components.LarpHabitCard
 import com.larp.tablet.ui.components.MentalStateCard
 import com.larp.tablet.ui.theme.LarpColors
@@ -80,13 +81,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class AppTab { HOME, JOURNAL, MONTHLY }
+
 @Composable
 private fun LarpTabletScreen(today: LocalDate) {
     val context = LocalContext.current
     val stateOrNull by LarpRepository.stateFlow.collectAsState()
     val state = stateOrNull ?: remember { LarpRepository.load(context) }
 
-    var showMonthly by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf(AppTab.HOME) }
     var selectedWeek by remember(today) { mutableIntStateOf(LarpRepository.currentWeekIndexInMonth(today)) }
 
     val backdrop = Brush.linearGradient(
@@ -106,18 +109,16 @@ private fun LarpTabletScreen(today: LocalDate) {
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top Minimal Switcher (Home / Monthly | Obsidian / Smoked Glass)
+            // Top Minimal Switcher (Home / Journal / Monthly | Obsidian / Smoked Glass)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SegmentedPill(
-                    left = "Home",
-                    right = "Monthly",
-                    rightSelected = showMonthly,
-                    onSelectLeft = { showMonthly = false },
-                    onSelectRight = { showMonthly = true }
+                ThreeWayPill(
+                    options = listOf("Home", "Journal", "Monthly"),
+                    selectedIndex = activeTab.ordinal,
+                    onSelect = { activeTab = AppTab.entries[it] }
                 )
 
                 SegmentedPill(
@@ -129,23 +130,75 @@ private fun LarpTabletScreen(today: LocalDate) {
                 )
             }
 
-            if (showMonthly) {
-                FullMonthView(
-                    state = state,
-                    onBackHome = { showMonthly = false }
-                )
-            } else {
-                // Responsive Tablet Grid: 2 columns on landscape/tablet (>= 760dp), stacked on portrait
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    if (maxWidth >= 760.dp) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
+            when (activeTab) {
+                AppTab.MONTHLY -> {
+                    FullMonthView(
+                        state = state,
+                        onBackHome = { activeTab = AppTab.HOME }
+                    )
+                }
+                AppTab.JOURNAL -> {
+                    JournalView(
+                        state = state,
+                        today = today,
+                        onAddTask = { d, t -> LarpRepository.addJournalTask(context, d, t) },
+                        onToggleTask = { d, id -> LarpRepository.toggleJournalTask(context, d, id) },
+                        onDeleteTask = { d, id -> LarpRepository.deleteJournalTask(context, d, id) },
+                        onNoteChange = { d, n -> LarpRepository.setJournalNote(context, d, n) }
+                    )
+                }
+                AppTab.HOME -> {
+                    // Responsive Tablet Grid: 2 columns on landscape/tablet (>= 760dp), stacked on portrait
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        if (maxWidth >= 760.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(7f),
+                                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                                ) {
+                                    LarpHabitCard(
+                                        state = state,
+                                        today = today,
+                                        selectedWeek = selectedWeek,
+                                        onSelectWeek = { selectedWeek = it },
+                                        onToggleToday = { LarpRepository.toggleTodayHabit(context, it) },
+                                        onOpenFullMonth = { activeTab = AppTab.MONTHLY },
+                                        onAddHabit = { n, ic -> LarpRepository.addHabit(context, n, ic) },
+                                        onUpdateHabit = { id, n, ic -> LarpRepository.updateHabit(context, id, n, ic) },
+                                        onDeleteHabit = { LarpRepository.deleteHabit(context, it) }
+                                    )
+                                    MentalStateCard(
+                                        state = state,
+                                        onMoodChange = { LarpRepository.setTodayMental(context, mood = it) },
+                                        onDriveChange = { LarpRepository.setTodayMental(context, drive = it) }
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(5f),
+                                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                                ) {
+                                    AssignmentsCard(
+                                        state = state,
+                                        onAddAssignment = { t, c, p, d ->
+                                            LarpRepository.addAssignment(context, t, c, p, d)
+                                        },
+                                        onSetDone = { id, done -> LarpRepository.setAssignmentDone(context, id, done) }
+                                    )
+                                    ConsistencyCard(
+                                        state = state,
+                                        selectedWeek = selectedWeek
+                                    )
+                                }
+                            }
+                        } else {
                             Column(
-                                modifier = Modifier.weight(7f),
-                                verticalArrangement = Arrangement.spacedBy(18.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 LarpHabitCard(
                                     state = state,
@@ -153,22 +206,11 @@ private fun LarpTabletScreen(today: LocalDate) {
                                     selectedWeek = selectedWeek,
                                     onSelectWeek = { selectedWeek = it },
                                     onToggleToday = { LarpRepository.toggleTodayHabit(context, it) },
-                                    onOpenFullMonth = { showMonthly = true },
+                                    onOpenFullMonth = { activeTab = AppTab.MONTHLY },
                                     onAddHabit = { n, ic -> LarpRepository.addHabit(context, n, ic) },
                                     onUpdateHabit = { id, n, ic -> LarpRepository.updateHabit(context, id, n, ic) },
                                     onDeleteHabit = { LarpRepository.deleteHabit(context, it) }
                                 )
-                                MentalStateCard(
-                                    state = state,
-                                    onMoodChange = { LarpRepository.setTodayMental(context, mood = it) },
-                                    onDriveChange = { LarpRepository.setTodayMental(context, drive = it) }
-                                )
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(5f),
-                                verticalArrangement = Arrangement.spacedBy(18.dp)
-                            ) {
                                 AssignmentsCard(
                                     state = state,
                                     onAddAssignment = { t, c, p, d ->
@@ -176,50 +218,43 @@ private fun LarpTabletScreen(today: LocalDate) {
                                     },
                                     onSetDone = { id, done -> LarpRepository.setAssignmentDone(context, id, done) }
                                 )
+                                MentalStateCard(
+                                    state = state,
+                                    onMoodChange = { LarpRepository.setTodayMental(context, mood = it) },
+                                    onDriveChange = { LarpRepository.setTodayMental(context, drive = it) }
+                                )
                                 ConsistencyCard(
                                     state = state,
                                     selectedWeek = selectedWeek
                                 )
                             }
                         }
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            LarpHabitCard(
-                                state = state,
-                                today = today,
-                                selectedWeek = selectedWeek,
-                                onSelectWeek = { selectedWeek = it },
-                                onToggleToday = { LarpRepository.toggleTodayHabit(context, it) },
-                                onOpenFullMonth = { showMonthly = true },
-                                onAddHabit = { n, ic -> LarpRepository.addHabit(context, n, ic) },
-                                onUpdateHabit = { id, n, ic -> LarpRepository.updateHabit(context, id, n, ic) },
-                                onDeleteHabit = { LarpRepository.deleteHabit(context, it) }
-                            )
-                            AssignmentsCard(
-                                state = state,
-                                onAddAssignment = { t, c, p, d ->
-                                    LarpRepository.addAssignment(context, t, c, p, d)
-                                },
-                                onSetDone = { id, done -> LarpRepository.setAssignmentDone(context, id, done) }
-                            )
-                            MentalStateCard(
-                                state = state,
-                                onMoodChange = { LarpRepository.setTodayMental(context, mood = it) },
-                                onDriveChange = { LarpRepository.setTodayMental(context, drive = it) }
-                            )
-                            ConsistencyCard(
-                                state = state,
-                                selectedWeek = selectedWeek
-                            )
-                        }
                     }
                 }
             }
 
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun ThreeWayPill(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(Color(0xFF121215))
+            .border(1.dp, LarpColors.HairlineStrong, shape)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        options.forEachIndexed { idx, label ->
+            PillOption(label = label, selected = idx == selectedIndex, onClick = { onSelect(idx) })
         }
     }
 }

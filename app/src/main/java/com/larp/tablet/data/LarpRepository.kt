@@ -161,6 +161,40 @@ object LarpRepository {
         return update(context) { it.copy(useSmokedGlass = smoked) }
     }
 
+    // In-app Journal operations (no widget refresh needed)
+    fun addJournalTask(context: Context, dateIso: String, text: String): LarpState {
+        val clean = text.trim()
+        if (clean.isEmpty()) return load(context)
+        return update(context, triggerWidgetRefresh = false) { s ->
+            val day = s.journal[dateIso] ?: JournalDay(dateIso)
+            val newTask = JournalTask("jt_${UUID.randomUUID().toString().take(8)}", clean, false)
+            s.copy(journal = s.journal + (dateIso to day.copy(tasks = day.tasks + newTask)))
+        }
+    }
+
+    fun toggleJournalTask(context: Context, dateIso: String, taskId: String): LarpState {
+        return update(context, triggerWidgetRefresh = false) { s ->
+            val day = s.journal[dateIso] ?: return@update s
+            val updated = day.tasks.map { if (it.id == taskId) it.copy(done = !it.done) else it }
+            s.copy(journal = s.journal + (dateIso to day.copy(tasks = updated)))
+        }
+    }
+
+    fun deleteJournalTask(context: Context, dateIso: String, taskId: String): LarpState {
+        return update(context, triggerWidgetRefresh = false) { s ->
+            val day = s.journal[dateIso] ?: return@update s
+            val updated = day.tasks.filterNot { it.id == taskId }
+            s.copy(journal = s.journal + (dateIso to day.copy(tasks = updated)))
+        }
+    }
+
+    fun setJournalNote(context: Context, dateIso: String, note: String): LarpState {
+        return update(context, triggerWidgetRefresh = false) { s ->
+            val day = s.journal[dateIso] ?: JournalDay(dateIso)
+            s.copy(journal = s.journal + (dateIso to day.copy(note = note)))
+        }
+    }
+
     fun refreshAllWidgets(context: Context) {
         val appCtx = context.applicationContext
         ioScope.launch {
