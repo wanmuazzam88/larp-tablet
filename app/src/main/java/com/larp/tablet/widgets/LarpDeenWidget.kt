@@ -35,6 +35,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -43,24 +44,19 @@ import com.larp.tablet.MainActivity
 import com.larp.tablet.data.LarpRepository
 import com.larp.tablet.data.LarpState
 import java.time.LocalDate
+import java.time.format.TextStyle as JavaTextStyle
+import java.util.Locale
 
-private val DeenTypeKey = ActionParameters.Key<String>("deen_type")
-private val DeenValueKey = ActionParameters.Key<String>("deen_value")
+private val DeenItemIdKey = ActionParameters.Key<String>("deen_item_id")
 
-class DeenWidgetAction : ActionCallback {
+class ToggleDeenItemAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        val type = parameters[DeenTypeKey] ?: return
-        val value = parameters[DeenValueKey] ?: return
-        when (type) {
-            "prayer" -> LarpRepository.toggleDeenPrayer(context, value, triggerWidgetRefresh = false)
-            "quran" -> LarpRepository.adjustQuranPages(context, value.toIntOrNull() ?: 0, triggerWidgetRefresh = false)
-            "adhkar" -> LarpRepository.toggleDeenAdhkar(context, value, triggerWidgetRefresh = false)
-            "sunnah" -> LarpRepository.toggleDeenSunnah(context, value, triggerWidgetRefresh = false)
-        }
+        val itemId = parameters[DeenItemIdKey] ?: return
+        LarpRepository.toggleTodayDeenItem(context, itemId, triggerWidgetRefresh = false)
         LarpRepository.refreshAllWidgetsSuspend(context)
     }
 }
@@ -83,11 +79,11 @@ class LarpDeenWidget : GlanceAppWidget() {
 @Composable
 private fun LarpDeenWidgetContent(state: LarpState) {
     val today = LocalDate.now()
-    val deen = LarpRepository.todayDeen(state, today)
-    val prayers = listOf("Subuh", "Zohor", "Asar", "Maghrib", "Isyak")
-    val adhkar = listOf("Morning", "Evening")
-    val sunnah = listOf("Dhuha", "Tahajjud", "Rawatib")
-    val solatDone = prayers.count { it in deen.prayers }
+    val weekIdx = LarpRepository.currentWeekIndexInMonth(today)
+    val weekDates = LarpRepository.weekDatesForMonth(today.year, today.monthValue, weekIdx)
+    val weekPct = LarpRepository.deenWeekCompletionPct(state, weekDates)
+    val monthName = today.month.getDisplayName(JavaTextStyle.FULL, Locale.ENGLISH)
+    val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
     val bg = if (state.useSmokedGlass) Color(0xCC121216) else Color(0xFF0E0E11)
 
     Column(
@@ -97,23 +93,36 @@ private fun LarpDeenWidgetContent(state: LarpState) {
             .background(bg)
             .padding(16.dp)
     ) {
-        // Header
+        // Header matching LarpHabitWidget
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .clickable(actionStartActivity<MainActivity>()),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Bottom
         ) {
+            Column(modifier = GlanceModifier.defaultWeight()) {
+                Text(
+                    text = "Deen",
+                    style = TextStyle(
+                        color = ColorProvider(Color(0xFFD6B981)),
+                        fontSize = 18.sp,
+                        fontStyle = FontStyle.Italic
+                    )
+                )
+                Text(
+                    text = "$monthName · W${weekIdx + 1}",
+                    style = TextStyle(
+                        color = ColorProvider(Color(0xFFF5F1EA)),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                )
+            }
             Text(
-                text = "DEEN",
-                style = TextStyle(color = ColorProvider(Color(0xFF8E8980)), fontSize = 12.sp),
-                modifier = GlanceModifier.defaultWeight()
-            )
-            Text(
-                text = "$solatDone / 5 SOLAT",
+                text = "$weekPct%",
                 style = TextStyle(
                     color = ColorProvider(Color(0xFFD6B981)),
-                    fontSize = 12.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Medium
                 )
             )
@@ -121,155 +130,89 @@ private fun LarpDeenWidgetContent(state: LarpState) {
 
         Spacer(GlanceModifier.height(10.dp))
 
-        // 5 Daily Prayers row
-        Row(modifier = GlanceModifier.fillMaxWidth()) {
-            prayers.forEachIndexed { idx, p ->
-                val done = p in deen.prayers
-                if (idx > 0) Spacer(GlanceModifier.width(5.dp))
-                Box(
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .height(34.dp)
-                        .cornerRadius(8.dp)
-                        .background(if (done) Color(0xFFD6B981) else Color(0x14FFFFFF))
-                        .clickable(
-                            actionRunCallback<DeenWidgetAction>(
-                                actionParametersOf(DeenTypeKey to "prayer", DeenValueKey to p)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = p,
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = ColorProvider(if (done) Color(0xFF0B0B0D) else Color(0xFFECE8E1)),
-                            fontSize = 11.sp,
-                            fontWeight = if (done) FontWeight.Bold else FontWeight.Normal
-                        )
-                    )
-                }
-            }
-        }
-
-        Spacer(GlanceModifier.height(10.dp))
-
-        // Quran counter row
+        // Day headers
         Row(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .cornerRadius(9.dp)
-                .background(Color(0x0CFFFFFF))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "QURAN  ·  ${deen.quranPages} / ${state.quranDailyGoal} pages",
-                style = TextStyle(color = ColorProvider(Color(0xFFE3CBA0)), fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity<MainActivity>())
+                text = "IBADAH",
+                style = TextStyle(color = ColorProvider(Color(0xFF6F6A62)), fontSize = 11.sp),
+                modifier = GlanceModifier.defaultWeight()
             )
-            Box(
-                modifier = GlanceModifier
-                    .size(28.dp)
-                    .cornerRadius(7.dp)
-                    .background(Color(0x1AFFFFFF))
-                    .clickable(
-                        actionRunCallback<DeenWidgetAction>(
-                            actionParametersOf(DeenTypeKey to "quran", DeenValueKey to "-1")
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("−", style = TextStyle(color = ColorProvider(Color(0xFFECE8E1)), fontSize = 14.sp))
-            }
-            Spacer(GlanceModifier.width(6.dp))
-            Box(
-                modifier = GlanceModifier
-                    .size(28.dp)
-                    .cornerRadius(7.dp)
-                    .background(Color(0x28D6B981))
-                    .clickable(
-                        actionRunCallback<DeenWidgetAction>(
-                            actionParametersOf(DeenTypeKey to "quran", DeenValueKey to "1")
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("+", style = TextStyle(color = ColorProvider(Color(0xFFD6B981)), fontSize = 14.sp))
-            }
-        }
-
-        Spacer(GlanceModifier.height(8.dp))
-
-        // Zikir row
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "ZIKIR",
-                style = TextStyle(color = ColorProvider(Color(0xFF6F6A62)), fontSize = 10.sp),
-                modifier = GlanceModifier.width(48.dp)
-            )
-            adhkar.forEachIndexed { idx, slot ->
-                val done = slot in deen.adhkar
-                if (idx > 0) Spacer(GlanceModifier.width(6.dp))
-                Box(
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .height(28.dp)
-                        .cornerRadius(7.dp)
-                        .background(if (done) Color(0x38C9A96E) else Color(0x0EFFFFFF))
-                        .clickable(
-                            actionRunCallback<DeenWidgetAction>(
-                                actionParametersOf(DeenTypeKey to "adhkar", DeenValueKey to slot)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
+            weekDates.forEachIndexed { idx, d ->
+                val isToday = d == today
+                Column(
+                    modifier = GlanceModifier.width(34.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = slot,
+                        text = dayLetters[idx],
                         style = TextStyle(
-                            color = ColorProvider(if (done) Color(0xFFE3CBA0) else Color(0xFF8E8980)),
+                            color = ColorProvider(if (isToday) Color(0xFFD6B981) else Color(0xFF6F6A62)),
                             fontSize = 11.sp,
-                            fontWeight = if (done) FontWeight.Medium else FontWeight.Normal
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                        )
+                    )
+                    Text(
+                        text = d.dayOfMonth.toString(),
+                        style = TextStyle(
+                            color = ColorProvider(if (isToday) Color(0xFFF5F1EA) else Color(0xFF5C5852)),
+                            fontSize = 10.sp,
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
                         )
                     )
                 }
             }
         }
 
-        Spacer(GlanceModifier.height(6.dp))
+        Spacer(GlanceModifier.height(4.dp))
 
-        // Sunnah row
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "SUNNAH",
-                style = TextStyle(color = ColorProvider(Color(0xFF6F6A62)), fontSize = 10.sp),
-                modifier = GlanceModifier.width(48.dp)
-            )
-            sunnah.forEachIndexed { idx, name ->
-                val done = name in deen.sunnah
-                if (idx > 0) Spacer(GlanceModifier.width(6.dp))
-                Box(
+        // 4 Deen rows: Solat, Quran, Zikir, Sunnah
+        state.deenItems.forEach { item ->
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = item.name,
+                    maxLines = 1,
+                    style = TextStyle(color = ColorProvider(Color(0xFFECE8E1)), fontSize = 12.sp),
                     modifier = GlanceModifier
                         .defaultWeight()
-                        .height(28.dp)
-                        .cornerRadius(7.dp)
-                        .background(if (done) Color(0x38C9A96E) else Color(0x0EFFFFFF))
-                        .clickable(
-                            actionRunCallback<DeenWidgetAction>(
-                                actionParametersOf(DeenTypeKey to "sunnah", DeenValueKey to name)
+                        .clickable(actionStartActivity<MainActivity>())
+                )
+                weekDates.forEach { d ->
+                    val isToday = d == today
+                    val isFuture = d.isAfter(today)
+                    val checked = item.id in state.deenCompletions[d.toString()].orEmpty()
+                    val tileColor = when {
+                        isToday && checked -> Color(0xFFD6B981)
+                        isToday -> Color(0x33D6B981)
+                        isFuture -> Color(0x0DFFFFFF)
+                        checked -> Color(0x7AC9A96E)
+                        else -> Color(0x14FFFFFF)
+                    }
+                    val cellMod = GlanceModifier.size(34.dp)
+                    Box(
+                        modifier = if (isToday) {
+                            cellMod.clickable(
+                                actionRunCallback<ToggleDeenItemAction>(
+                                    actionParametersOf(DeenItemIdKey to item.id)
+                                )
                             )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = name,
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = ColorProvider(if (done) Color(0xFFE3CBA0) else Color(0xFF8E8980)),
-                            fontSize = 11.sp,
-                            fontWeight = if (done) FontWeight.Medium else FontWeight.Normal
-                        )
-                    )
+                        } else cellMod,
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = GlanceModifier
+                                .size(22.dp)
+                                .cornerRadius(6.dp)
+                                .background(tileColor)
+                        ) {}
+                    }
                 }
             }
         }

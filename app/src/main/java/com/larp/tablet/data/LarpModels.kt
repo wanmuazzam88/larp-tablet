@@ -15,7 +15,11 @@ enum class HabitIcon {
     CODE,
     BOOK,
     WATER,
-    BUDGET
+    BUDGET,
+    SOLAT,
+    QURAN,
+    ZIKIR,
+    SUNNAH
 }
 
 @Serializable
@@ -81,12 +85,22 @@ data class LarpState(
     val mentalLog: Map<String, MentalEntry> = emptyMap(),
     // Map of "YYYY-MM-DD" -> JournalDay (in-app only)
     val journal: Map<String, JournalDay> = emptyMap(),
-    // Map of "YYYY-MM-DD" -> DeenDay (app + Larp — Deen widget)
+    // Map of "YYYY-MM-DD" -> DeenDay (legacy)
     val deenLog: Map<String, DeenDay> = emptyMap(),
     val quranDailyGoal: Int = 4,
+    // Weekly Deen ledger (Solat, Quran, Zikir, Sunnah)
+    val deenItems: List<Habit> = defaultDeenItems(),
+    val deenCompletions: Map<String, Set<String>> = emptyMap(),
     val useSmokedGlass: Boolean = false
 ) {
     companion object {
+        fun defaultDeenItems(): List<Habit> = listOf(
+            Habit("d_solat", "Solat", HabitIcon.SOLAT),
+            Habit("d_quran", "Quran", HabitIcon.QURAN),
+            Habit("d_zikir", "Zikir", HabitIcon.ZIKIR),
+            Habit("d_sunnah", "Sunnah", HabitIcon.SUNNAH)
+        )
+
         fun defaultCourses(): List<String> = listOf(
             "Math",
             "Digital Logic",

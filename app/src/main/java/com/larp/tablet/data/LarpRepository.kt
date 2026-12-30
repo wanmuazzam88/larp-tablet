@@ -196,7 +196,24 @@ object LarpRepository {
         }
     }
 
-    // Deen tracker operations (app + Larp — Deen widget)
+    fun toggleTodayDeenItem(context: Context, itemId: String, triggerWidgetRefresh: Boolean = true): LarpState {
+        val todayIso = LocalDate.now().toString()
+        return update(context, triggerWidgetRefresh) { s ->
+            val currentSet = s.deenCompletions[todayIso].orEmpty()
+            val nextSet = if (itemId in currentSet) currentSet - itemId else currentSet + itemId
+            s.copy(deenCompletions = s.deenCompletions + (todayIso to nextSet))
+        }
+    }
+
+    fun deenWeekCompletionPct(state: LarpState, dates: List<LocalDate>): Int {
+        val total = (state.deenItems.size * dates.size).coerceAtLeast(1)
+        val done = dates.sumOf { d ->
+            state.deenCompletions[d.toString()].orEmpty().count { id -> state.deenItems.any { it.id == id } }
+        }
+        return ((done * 100f) / total).toInt()
+    }
+
+    // Deen tracker operations (legacy)
     fun todayDeen(state: LarpState, today: LocalDate = LocalDate.now()): DeenDay {
         val iso = today.toString()
         return state.deenLog[iso] ?: DeenDay(iso)

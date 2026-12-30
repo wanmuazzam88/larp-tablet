@@ -236,6 +236,65 @@ fun HabitVectorIcon(
                 drawCircle(tint, radius = w * 0.34f, center = Offset(w * 0.5f, h * 0.5f), style = stroke)
                 drawLine(tint, Offset(w * 0.5f, h * 0.30f), Offset(w * 0.5f, h * 0.70f), stroke.width, StrokeCap.Round)
             }
+            HabitIcon.SOLAT -> {
+                // Minimal crescent moon
+                val p = Path().apply {
+                    moveTo(w * 0.68f, h * 0.22f)
+                    cubicTo(w * 0.44f, h * 0.24f, w * 0.28f, h * 0.44f, w * 0.32f, h * 0.66f)
+                    cubicTo(w * 0.36f, h * 0.82f, w * 0.58f, h * 0.88f, w * 0.76f, h * 0.76f)
+                    cubicTo(w * 0.58f, h * 0.76f, w * 0.48f, h * 0.62f, w * 0.50f, h * 0.44f)
+                    cubicTo(w * 0.52f, h * 0.34f, w * 0.58f, h * 0.26f, w * 0.68f, h * 0.22f)
+                }
+                drawPath(p, tint, style = stroke)
+            }
+            HabitIcon.QURAN -> {
+                // Open book / Mushaf
+                val leftPage = Path().apply {
+                    moveTo(w * 0.16f, h * 0.26f)
+                    quadraticTo(w * 0.34f, h * 0.20f, w * 0.50f, h * 0.32f)
+                    lineTo(w * 0.50f, h * 0.80f)
+                    quadraticTo(w * 0.34f, h * 0.70f, w * 0.16f, h * 0.76f)
+                    close()
+                }
+                val rightPage = Path().apply {
+                    moveTo(w * 0.84f, h * 0.26f)
+                    quadraticTo(w * 0.66f, h * 0.20f, w * 0.50f, h * 0.32f)
+                    lineTo(w * 0.50f, h * 0.80f)
+                    quadraticTo(w * 0.66f, h * 0.70f, w * 0.84f, h * 0.76f)
+                    close()
+                }
+                drawPath(leftPage, tint, style = stroke)
+                drawPath(rightPage, tint, style = stroke)
+            }
+            HabitIcon.ZIKIR -> {
+                // Minimal tasbih bead ring
+                val r = w * 0.30f
+                for (i in 0 until 8) {
+                    val angle = (i * 45.0) * Math.PI / 180.0
+                    val cx = (w * 0.5f + r * kotlin.math.cos(angle)).toFloat()
+                    val cy = (h * 0.5f + r * kotlin.math.sin(angle)).toFloat()
+                    drawCircle(tint, radius = if (i == 6) w * 0.065f else w * 0.045f, center = Offset(cx, cy))
+                }
+            }
+            HabitIcon.SUNNAH -> {
+                // 8-point geometric star (Rub el Hizb)
+                val sq1 = Path().apply {
+                    moveTo(w * 0.28f, h * 0.28f)
+                    lineTo(w * 0.72f, h * 0.28f)
+                    lineTo(w * 0.72f, h * 0.72f)
+                    lineTo(w * 0.28f, h * 0.72f)
+                    close()
+                }
+                val sq2 = Path().apply {
+                    moveTo(w * 0.50f, h * 0.18f)
+                    lineTo(w * 0.82f, h * 0.50f)
+                    lineTo(w * 0.50f, h * 0.82f)
+                    lineTo(w * 0.18f, h * 0.50f)
+                    close()
+                }
+                drawPath(sq1, tint, style = stroke)
+                drawPath(sq2, tint, style = stroke)
+            }
             HabitIcon.SUNRISE -> Unit
         }
     }

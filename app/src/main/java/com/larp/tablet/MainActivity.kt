@@ -175,10 +175,7 @@ private fun LarpTabletScreen(today: LocalDate) {
                                     DeenCard(
                                         state = state,
                                         today = today,
-                                        onTogglePrayer = { LarpRepository.toggleDeenPrayer(context, it) },
-                                        onAdjustQuran = { LarpRepository.adjustQuranPages(context, it) },
-                                        onToggleAdhkar = { LarpRepository.toggleDeenAdhkar(context, it) },
-                                        onToggleSunnah = { LarpRepository.toggleDeenSunnah(context, it) }
+                                        onToggleToday = { LarpRepository.toggleTodayDeenItem(context, it) }
                                     )
                                     MentalStateCard(
                                         state = state,
@@ -223,10 +220,7 @@ private fun LarpTabletScreen(today: LocalDate) {
                                 DeenCard(
                                     state = state,
                                     today = today,
-                                    onTogglePrayer = { LarpRepository.toggleDeenPrayer(context, it) },
-                                    onAdjustQuran = { LarpRepository.adjustQuranPages(context, it) },
-                                    onToggleAdhkar = { LarpRepository.toggleDeenAdhkar(context, it) },
-                                    onToggleSunnah = { LarpRepository.toggleDeenSunnah(context, it) }
+                                    onToggleToday = { LarpRepository.toggleTodayDeenItem(context, it) }
                                 )
                                 AssignmentsCard(
                                     state = state,
