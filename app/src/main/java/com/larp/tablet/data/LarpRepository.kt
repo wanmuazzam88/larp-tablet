@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.larp.tablet.widgets.LarpAssignmentsWidget
 import com.larp.tablet.widgets.LarpConsistencyWidget
+import com.larp.tablet.widgets.LarpDeenWidget
 import com.larp.tablet.widgets.LarpHabitWidget
 import com.larp.tablet.widgets.LarpMentalWidget
 import com.larp.tablet.widgets.WidgetSync
@@ -195,6 +196,48 @@ object LarpRepository {
         }
     }
 
+    // Deen tracker operations (app + Larp — Deen widget)
+    fun todayDeen(state: LarpState, today: LocalDate = LocalDate.now()): DeenDay {
+        val iso = today.toString()
+        return state.deenLog[iso] ?: DeenDay(iso)
+    }
+
+    fun toggleDeenPrayer(context: Context, prayer: String, triggerWidgetRefresh: Boolean = true): LarpState {
+        val iso = LocalDate.now().toString()
+        return update(context, triggerWidgetRefresh) { s ->
+            val day = s.deenLog[iso] ?: DeenDay(iso)
+            val next = if (prayer in day.prayers) day.prayers - prayer else day.prayers + prayer
+            s.copy(deenLog = s.deenLog + (iso to day.copy(prayers = next)))
+        }
+    }
+
+    fun adjustQuranPages(context: Context, delta: Int, triggerWidgetRefresh: Boolean = true): LarpState {
+        val iso = LocalDate.now().toString()
+        return update(context, triggerWidgetRefresh) { s ->
+            val day = s.deenLog[iso] ?: DeenDay(iso)
+            val nextPages = (day.quranPages + delta).coerceIn(0, 604)
+            s.copy(deenLog = s.deenLog + (iso to day.copy(quranPages = nextPages)))
+        }
+    }
+
+    fun toggleDeenAdhkar(context: Context, slot: String, triggerWidgetRefresh: Boolean = true): LarpState {
+        val iso = LocalDate.now().toString()
+        return update(context, triggerWidgetRefresh) { s ->
+            val day = s.deenLog[iso] ?: DeenDay(iso)
+            val next = if (slot in day.adhkar) day.adhkar - slot else day.adhkar + slot
+            s.copy(deenLog = s.deenLog + (iso to day.copy(adhkar = next)))
+        }
+    }
+
+    fun toggleDeenSunnah(context: Context, name: String, triggerWidgetRefresh: Boolean = true): LarpState {
+        val iso = LocalDate.now().toString()
+        return update(context, triggerWidgetRefresh) { s ->
+            val day = s.deenLog[iso] ?: DeenDay(iso)
+            val next = if (name in day.sunnah) day.sunnah - name else day.sunnah + name
+            s.copy(deenLog = s.deenLog + (iso to day.copy(sunnah = next)))
+        }
+    }
+
     fun refreshAllWidgets(context: Context) {
         val appCtx = context.applicationContext
         ioScope.launch {
@@ -209,6 +252,7 @@ object LarpRepository {
         updateWidgetClass(appCtx, manager, LarpAssignmentsWidget::class.java) { LarpAssignmentsWidget() }
         updateWidgetClass(appCtx, manager, LarpConsistencyWidget::class.java) { LarpConsistencyWidget() }
         updateWidgetClass(appCtx, manager, LarpMentalWidget::class.java) { LarpMentalWidget() }
+        updateWidgetClass(appCtx, manager, LarpDeenWidget::class.java) { LarpDeenWidget() }
     }
 
     private suspend fun <T : GlanceAppWidget> updateWidgetClass(

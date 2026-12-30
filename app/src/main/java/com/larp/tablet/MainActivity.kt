@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.larp.tablet.data.LarpRepository
 import com.larp.tablet.ui.components.AssignmentsCard
 import com.larp.tablet.ui.components.ConsistencyCard
+import com.larp.tablet.ui.components.DeenCard
 import com.larp.tablet.ui.components.FullMonthView
 import com.larp.tablet.ui.components.JournalView
 import com.larp.tablet.ui.components.LarpHabitCard
@@ -171,6 +172,14 @@ private fun LarpTabletScreen(today: LocalDate) {
                                         onUpdateHabit = { id, n, ic -> LarpRepository.updateHabit(context, id, n, ic) },
                                         onDeleteHabit = { LarpRepository.deleteHabit(context, it) }
                                     )
+                                    DeenCard(
+                                        state = state,
+                                        today = today,
+                                        onTogglePrayer = { LarpRepository.toggleDeenPrayer(context, it) },
+                                        onAdjustQuran = { LarpRepository.adjustQuranPages(context, it) },
+                                        onToggleAdhkar = { LarpRepository.toggleDeenAdhkar(context, it) },
+                                        onToggleSunnah = { LarpRepository.toggleDeenSunnah(context, it) }
+                                    )
                                     MentalStateCard(
                                         state = state,
                                         onMoodChange = { LarpRepository.setTodayMental(context, mood = it) },
@@ -210,6 +219,14 @@ private fun LarpTabletScreen(today: LocalDate) {
                                     onAddHabit = { n, ic -> LarpRepository.addHabit(context, n, ic) },
                                     onUpdateHabit = { id, n, ic -> LarpRepository.updateHabit(context, id, n, ic) },
                                     onDeleteHabit = { LarpRepository.deleteHabit(context, it) }
+                                )
+                                DeenCard(
+                                    state = state,
+                                    today = today,
+                                    onTogglePrayer = { LarpRepository.toggleDeenPrayer(context, it) },
+                                    onAdjustQuran = { LarpRepository.adjustQuranPages(context, it) },
+                                    onToggleAdhkar = { LarpRepository.toggleDeenAdhkar(context, it) },
+                                    onToggleSunnah = { LarpRepository.toggleDeenSunnah(context, it) }
                                 )
                                 AssignmentsCard(
                                     state = state,

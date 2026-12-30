@@ -62,6 +62,15 @@ data class JournalDay(
 )
 
 @Serializable
+data class DeenDay(
+    val dateIso: String,
+    val prayers: Set<String> = emptySet(),
+    val quranPages: Int = 0,
+    val adhkar: Set<String> = emptySet(),
+    val sunnah: Set<String> = emptySet()
+)
+
+@Serializable
 data class LarpState(
     val habits: List<Habit> = defaultHabits(),
     // Map of "YYYY-MM-DD" -> set of completed habit IDs
@@ -72,6 +81,9 @@ data class LarpState(
     val mentalLog: Map<String, MentalEntry> = emptyMap(),
     // Map of "YYYY-MM-DD" -> JournalDay (in-app only)
     val journal: Map<String, JournalDay> = emptyMap(),
+    // Map of "YYYY-MM-DD" -> DeenDay (app + Larp — Deen widget)
+    val deenLog: Map<String, DeenDay> = emptyMap(),
+    val quranDailyGoal: Int = 4,
     val useSmokedGlass: Boolean = false
 ) {
     companion object {
